@@ -1,0 +1,81 @@
+import javax.swing.*; 
+
+import java.awt.*; 
+
+  
+
+public class LoginFrame extends JFrame { 
+
+    JTextField username; 
+
+    JPasswordField password; 
+
+  
+
+    public LoginFrame() { 
+
+        setTitle("Blood Bank Login"); 
+
+        setSize(400, 350); 
+
+        setLocationRelativeTo(null); 
+
+        setDefaultCloseOperation(EXIT_ON_CLOSE); 
+
+        setLayout(new GridLayout(5, 2, 10, 10)); 
+
+        add(new JLabel("Blood Bank Management System")); 
+
+        add(new JLabel("")); 
+
+        add(new JLabel("Username:")); 
+
+        username = new JTextField(); 
+
+        add(username); 
+
+        add(new JLabel("Password:")); 
+
+        password = new JPasswordField(); 
+
+        add(password); 
+
+        JButton login = new JButton("Login"); 
+
+        add(login); 
+
+        login.addActionListener(e -> { 
+
+            String user = username.getText(); 
+
+            String pass = new String(password.getPassword()); 
+
+            if(DBConnection.checkLogin(user, pass)) { 
+
+                JOptionPane.showMessageDialog(this, "Login Successful"); 
+
+                new blood_bank_management_system(); 
+
+                dispose(); 
+
+            } else { 
+
+                JOptionPane.showMessageDialog(this, "Invalid Login"); 
+
+            } 
+
+        }); 
+
+        setVisible(true); 
+
+    } 
+
+    public static void main(String[] args) { 
+
+        DBConnection.initializeDatabase(); 
+
+        new LoginFrame(); 
+
+    } 
+
+}
