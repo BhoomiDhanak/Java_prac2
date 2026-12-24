@@ -1,0 +1,449 @@
+import java.sql.Connection; 
+
+import java.sql.DriverManager; 
+
+import java.sql.Statement; 
+
+import java.sql.PreparedStatement; 
+
+import java.sql.ResultSet; 
+
+import java.sql.SQLException; public class DBConnection { 
+
+    public static Connection getConnection() throws SQLException { 
+
+        return DriverManager.getConnection("jdbc:h2:./BloodBankDB", "sa", ""); 
+
+    } 
+
+    public static void initializeDatabase() { 
+
+        try { 
+
+            Connection con = getConnection(); 
+
+            Statement st = con.createStatement(); 
+
+  
+
+            st.executeUpdate("CREATE TABLE IF NOT EXISTS users(username VARCHAR(50) PRIMARY KEY, password VARCHAR(50))"); 
+
+            st.executeUpdate("CREATE TABLE IF NOT EXISTS donors(donor_id VARCHAR(10) PRIMARY KEY, name VARCHAR(100), age INT, phone VARCHAR(15), address VARCHAR(200), blood_group VARCHAR(5), gender VARCHAR(10))"); 
+
+            st.executeUpdate("CREATE TABLE IF NOT EXISTS donations(donation_id INT AUTO_INCREMENT PRIMARY KEY, donor_id VARCHAR(10), donation_date DATE, blood_group VARCHAR(5), units INT, FOREIGN KEY(donor_id) REFERENCES donors(donor_id))"); 
+
+            st.executeUpdate("CREATE TABLE IF NOT EXISTS blood_requests(request_id INT AUTO_INCREMENT PRIMARY KEY, hospital_name VARCHAR(100), blood_group VARCHAR(5), units_required INT, request_date DATE, status VARCHAR(30))"); 
+
+            st.executeUpdate("CREATE TABLE IF NOT EXISTS blood_inventory(blood_group VARCHAR(5) PRIMARY KEY, units_available INT DEFAULT 0)"); 
+
+            st.executeUpdate("MERGE INTO users KEY(username) VALUES('admin','1234')"); 
+
+ 
+
+            String[] groups = {"A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"}; 
+
+            int[] units = {15, 10, 12, 8, 6, 4, 18, 10}; 
+
+            for(int i = 0; i < groups.length; i++) { 
+
+                PreparedStatement ps = con.prepareStatement( 
+
+                    "MERGE INTO blood_inventory KEY(blood_group) VALUES(?,?)" 
+
+                ); 
+
+                ps.setString(1, groups[i]); 
+
+                ps.setInt(2, units[i]); 
+
+                ps.executeUpdate(); 
+
+                ps.close(); 
+
+            } 
+
+            st.close(); 
+
+            con.close(); 
+
+            System.out.println("Database Initialized Successfully"); 
+
+        } catch(SQLException e) { 
+
+            System.out.println(e.getMessage()); 
+
+        } 
+
+    } 
+
+    public static boolean checkLogin(String user, String pass) { 
+
+        try { 
+
+            Connection con = getConnection(); 
+
+            PreparedStatement ps = con.prepareStatement( 
+
+                "SELECT * FROM users WHERE username=? AND password=?" 
+
+            ); 
+
+            ps.setString(1, user); 
+
+            ps.setString(2, pass); 
+
+            ResultSet rs = ps.executeQuery(); 
+
+            boolean result = rs.next(); 
+
+            rs.close(); 
+
+            ps.close(); 
+
+            con.close(); 
+
+            return result; 
+
+        } catch(SQLException e) { 
+
+            System.out.println(e.getMessage()); 
+
+            return false; 
+
+        } 
+
+    } 
+
+    public static boolean insertDonor(String id, String name, int age, 
+
+            String phone, String address, String group, String gender) { 
+
+        try { 
+
+            Connection con = getConnection(); 
+
+            PreparedStatement ps = con.prepareStatement( 
+
+                "INSERT INTO donors VALUES(?,?,?,?,?,?,?)" 
+
+            ); 
+
+            ps.setString(1, id); 
+
+            ps.setString(2, name); 
+
+            ps.setInt(3, age); 
+
+            ps.setString(4, phone); 
+
+            ps.setString(5, address); 
+
+            ps.setString(6, group); 
+
+            ps.setString(7, gender); 
+
+            ps.executeUpdate(); 
+
+            ps.close(); 
+
+            con.close(); 
+
+            return true; 
+
+        } catch(SQLException e) { 
+
+            System.out.println(e.getMessage()); 
+
+            return false; 
+
+        } 
+
+    } 
+
+    public static void displayDonors() { 
+
+        try { 
+
+            Connection con = getConnection(); 
+
+            Statement st = con.createStatement(); 
+
+            ResultSet rs = st.executeQuery("SELECT * FROM donors"); 
+
+            while(rs.next()) { 
+
+                System.out.println(rs.getString("donor_id") + " " + 
+
+                    rs.getString("name") + " " + 
+
+                    rs.getString("blood_group")); 
+
+            } 
+
+            rs.close(); 
+
+            st.close(); 
+
+            con.close(); 
+
+        } catch(SQLException e) { 
+
+            System.out.println(e.getMessage()); 
+
+        } 
+
+    } 
+
+    public static void updateDonor(String id, String phone) { 
+
+        try { 
+
+            Connection con = getConnection(); 
+
+            PreparedStatement ps = con.prepareStatement( 
+
+                "UPDATE donors SET phone=? WHERE donor_id=?" 
+
+            ); 
+
+            ps.setString(1, phone); 
+
+            ps.setString(2, id); 
+
+            System.out.println(ps.executeUpdate() > 0 ? 
+
+                "Donor Updated" : "Donor Not Found"); 
+
+            ps.close(); 
+
+            con.close(); 
+
+        } catch(SQLException e) { 
+
+            System.out.println(e.getMessage()); 
+
+        } 
+
+    } 
+
+    public static void deleteDonor(String id) { 
+
+        try { 
+
+            Connection con = getConnection(); 
+
+            PreparedStatement ps = con.prepareStatement( 
+
+                "DELETE FROM donors WHERE donor_id=?" 
+
+            ); 
+
+            ps.setString(1, id); 
+
+            System.out.println(ps.executeUpdate() > 0 ? 
+
+                "Donor Deleted" : "Donor Not Found"); 
+
+            ps.close(); 
+
+            con.close(); 
+
+  
+
+        } catch(SQLException e) { 
+
+            System.out.println(e.getMessage()); 
+
+        } 
+
+    } 
+
+    public static boolean addDonation(String id, String date, 
+
+            String group, int units) { 
+
+        try { 
+
+            Connection con = getConnection(); 
+
+            con.setAutoCommit(false); 
+
+            PreparedStatement ps = con.prepareStatement( 
+
+                "INSERT INTO donations(donor_id,donation_date,blood_group,units) VALUES(?,?,?,?)" 
+
+            ); 
+
+            ps.setString(1, id); 
+
+            ps.setDate(2, java.sql.Date.valueOf(date)); 
+
+            ps.setString(3, group); 
+
+            ps.setInt(4, units); 
+
+            ps.executeUpdate(); 
+
+            PreparedStatement ps2 = con.prepareStatement( 
+
+                "UPDATE blood_inventory SET units_available=units_available+? WHERE blood_group=?" 
+
+            ); 
+
+            ps2.setInt(1, units); 
+
+            ps2.setString(2, group); 
+
+            if(ps2.executeUpdate() == 0) 
+
+                throw new SQLException("Blood Group Not Found"); 
+
+            con.commit(); 
+
+            con.close(); 
+
+            return true; 
+
+        } catch(Exception e) { 
+
+            System.out.println(e.getMessage()); 
+
+            return false; 
+
+        } 
+
+    } 
+
+    public static boolean addBloodRequest(String hospital, String group, 
+
+            int units, String date) { 
+
+        try { 
+
+            Connection con = getConnection(); 
+
+            PreparedStatement ps = con.prepareStatement( 
+
+                "INSERT INTO blood_requests(hospital_name,blood_group,units_required,request_date,status) VALUES(?,?,?,?,?)" 
+
+            ); 
+
+            ps.setString(1, hospital); 
+
+            ps.setString(2, group); 
+
+            ps.setInt(3, units); 
+
+            ps.setDate(4, java.sql.Date.valueOf(date)); 
+
+            ps.setString(5, "Pending"); 
+
+            ps.executeUpdate(); 
+
+            ps.close(); 
+
+            con.close(); 
+
+            return true; 
+
+        } catch(SQLException e) { 
+
+            System.out.println(e.getMessage()); 
+
+            return false; 
+
+        } 
+
+    } 
+
+    public static void displayInventory() { 
+
+        try { 
+
+            Connection con = getConnection(); 
+
+            Statement st = con.createStatement(); 
+
+            ResultSet rs = st.executeQuery("SELECT * FROM blood_inventory"); 
+
+            while(rs.next()) 
+
+                System.out.println(rs.getString(1) + " : " + rs.getInt(2) + " Units"); 
+
+            rs.close(); 
+
+            st.close(); 
+
+            con.close(); 
+
+        } catch(SQLException e) { 
+
+            System.out.println(e.getMessage()); 
+
+        } 
+
+    } 
+
+    public static void displayDonations() { 
+
+        displayTable("SELECT * FROM donations"); 
+
+    } 
+
+    public static void displayRequests() { 
+
+        displayTable("SELECT * FROM blood_requests"); 
+
+    } 
+
+    public static void generateDonorReport() { 
+
+        displayTable("SELECT blood_group, COUNT(*) AS total FROM donors GROUP BY blood_group"); 
+
+    } 
+
+    public static void displayTable(String query) { 
+
+        try { 
+
+            Connection con = getConnection(); 
+
+            Statement st = con.createStatement(); 
+
+            ResultSet rs = st.executeQuery(query); 
+
+            ResultSetMetaData md = rs.getMetaData(); 
+
+            while(rs.next()) { 
+
+                for(int i = 1; i <= md.getColumnCount(); i++) 
+
+                    System.out.print(md.getColumnName(i) + ": " + rs.getString(i) + "  "); 
+
+                System.out.println(); 
+
+            } 
+
+            rs.close(); 
+
+            st.close(); 
+
+            con.close(); 
+
+        } catch(SQLException e) { 
+
+            System.out.println(e.getMessage()); 
+
+        } 
+
+    } 
+
+    public static void main(String[] args) { 
+
+        initializeDatabase(); 
+
+        System.out.println(checkLogin("admin", "1234")); 
+
+    } 
+
+} 
